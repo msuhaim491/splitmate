@@ -1,0 +1,71 @@
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.1'
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.21'
+        classpath 'org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.2.21'
+        classpath 'com.google.devtools.ksp:symbol-processing-gradle-plugin:2.2.21-2.0.4'
+    }
+}
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+apply plugin: 'com.google.devtools.ksp'
+
+android {
+    namespace 'dev.suhaim.splitmate'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'dev.suhaim.splitmate'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    buildFeatures { compose true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+kotlin { jvmToolchain(21); compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2025.10.01')
+    implementation 'androidx.activity:activity-compose:1.11.0'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-core'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4'
+    implementation 'androidx.room:room-runtime:2.8.3'
+    ksp 'androidx.room:room-compiler:2.8.3'
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+    testImplementation 'junit:junit:4.13.2'
+}
+android.testOptions.unitTests.includeAndroidResources = true
+dependencies {
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'androidx.compose.ui:ui-test-junit4'
+    debugImplementation 'androidx.compose.ui:ui-test-manifest'
+    testImplementation 'org.json:json:20240303'
+}
+tasks.withType(Test).configureEach {
+    maxHeapSize = "1500m"
+    ['https.proxyHost','https.proxyPort','javax.net.ssl.trustStoreType','javax.net.ssl.trustStore'].each { key ->
+        if (System.getProperty(key)) systemProperty key, System.getProperty(key)
+    }
+    systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+    systemProperty 'robolectric.usePreinstrumentedJars', 'true'
+}
+if (System.getenv("SPLITMATE_TEST_SDK")) {
+    tasks.withType(Test).configureEach {
+        systemProperty 'robolectric.dependency.dir', System.getenv("SPLITMATE_TEST_SDK")
+    }
+}
+android {
+    buildFeatures { buildConfig true }
+    defaultConfig {
+        def db = project.findProperty("splitmateDatabase") ?: ""
+        def api = project.findProperty("splitmateApiKey") ?: ""
+        if (db && !(db ==~ /https:\/\/[a-z0-9.-]+\.(firebaseio\.com|firebasedatabase\.app)/)) throw new GradleException("Invalid Firebase database host")
+        if (api && !(api ==~ /[A-Za-z0-9_-]+/)) throw new GradleException("Invalid Firebase key format")
+        buildConfigField 'String', 'FIREBASE_DATABASE', '"' + db + '"'
+        buildConfigField 'String', 'FIREBASE_KEY', '"' + api + '"'
+    }
+}
+
